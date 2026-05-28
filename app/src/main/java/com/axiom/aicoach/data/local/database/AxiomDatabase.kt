@@ -30,8 +30,10 @@ import com.axiom.aicoach.data.local.entities.*
         StreakEntity::class,
         CoachMessageEntity::class,
         NotificationPreferenceEntity::class,
+        MealPlanEntity::class,
+        MealPlanItemEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(JsonConverters::class)
@@ -56,6 +58,7 @@ abstract class AxiomDatabase : RoomDatabase() {
     abstract fun streakDao(): StreakDao
     abstract fun coachMessageDao(): CoachMessageDao
     abstract fun notificationPreferenceDao(): NotificationPreferenceDao
+    abstract fun mealPlanDao(): MealPlanDao
 
     companion object {
         /**
@@ -65,6 +68,40 @@ abstract class AxiomDatabase : RoomDatabase() {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // No DDL change needed — the converter handles the format upgrade at read time.
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `meal_plans` (
+                        `id` TEXT NOT NULL, 
+                        `userId` TEXT NOT NULL, 
+                        `name` TEXT NOT NULL, 
+                        `region` TEXT NOT NULL, 
+                        `targetCalories` INTEGER NOT NULL, 
+                        `isActive` INTEGER NOT NULL, 
+                        `createdAt` TEXT NOT NULL, 
+                        PRIMARY KEY(`id`)
+                    )
+                """)
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_plans_userId` ON `meal_plans` (`userId`)")
+
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS `meal_plan_items` (
+                        `id` TEXT NOT NULL, 
+                        `planId` TEXT NOT NULL, 
+                        `mealType` TEXT NOT NULL, 
+                        `name` TEXT NOT NULL, 
+                        `description` TEXT NOT NULL, 
+                        `calories` INTEGER NOT NULL, 
+                        `proteinG` INTEGER NOT NULL, 
+                        `carbsG` INTEGER NOT NULL, 
+                        `fatG` INTEGER NOT NULL, 
+                        PRIMARY KEY(`id`)
+                    )
+                """)
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_plan_items_planId` ON `meal_plan_items` (`planId`)")
             }
         }
     }

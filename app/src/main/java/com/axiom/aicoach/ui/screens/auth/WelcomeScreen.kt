@@ -44,6 +44,7 @@ private val slides = listOf(
     WelcomeSlide("📈", "See Real Progress", "Body scans, progress charts, and weekly AI coaching insights."),
 )
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun WelcomeScreen(
     onSignIn: () -> Unit,

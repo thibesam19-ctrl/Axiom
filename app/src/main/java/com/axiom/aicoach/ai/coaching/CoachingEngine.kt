@@ -92,7 +92,13 @@ class CoachingEngine @Inject constructor(
         return provider.chat(request).getOrElse {
             Log.w("CoachingEngine", "Provider ${effectiveProvider.name} failed, falling back to LOCAL", it)
             val localProvider = providerFactory.getProvider(AiProviderType.LOCAL)
-            localProvider.chat(request).getOrElse { e -> e.message ?: "An error occurred." }
+            localProvider.chat(request).getOrElse { e -> 
+                com.axiom.aicoach.ai.provider.AiChatResponse(
+                    content = e.message ?: "An error occurred.",
+                    providerType = AiProviderType.LOCAL,
+                    tokensUsed = 0
+                )
+            }
         }.content
     }
 

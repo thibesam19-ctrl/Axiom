@@ -96,26 +96,13 @@ fun AxiomNavGraph(
     navController: NavHostController,
     startDestination: String = Screen.Welcome.route,
 ) {
-    val enterTransition = fadeIn(tween(240)) + slideIntoContainer(
-        AnimatedContentTransitionScope.SlideDirection.Start, tween(240)
-    )
-    val exitTransition = fadeOut(tween(240)) + slideOutOfContainer(
-        AnimatedContentTransitionScope.SlideDirection.Start, tween(240)
-    )
-    val popEnterTransition = fadeIn(tween(240)) + slideIntoContainer(
-        AnimatedContentTransitionScope.SlideDirection.End, tween(240)
-    )
-    val popExitTransition = fadeOut(tween(240)) + slideOutOfContainer(
-        AnimatedContentTransitionScope.SlideDirection.End, tween(240)
-    )
-
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = { enterTransition },
-        exitTransition = { exitTransition },
-        popEnterTransition = { popEnterTransition },
-        popExitTransition = { popExitTransition },
+        enterTransition = { fadeIn(tween(240)) + slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(240)) },
+        exitTransition = { fadeOut(tween(240)) + slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(240)) },
+        popEnterTransition = { fadeIn(tween(240)) + slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(240)) },
+        popExitTransition = { fadeOut(tween(240)) + slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(240)) },
     ) {
         composable(Screen.Welcome.route) {
             WelcomeScreen(

@@ -51,7 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.axiom.aicoach.security.ScreenSecurity
+import com.axiom.aicoach.security.SecureScreen
 import com.axiom.aicoach.ui.components.AxiomPrimaryButton
 import com.axiom.aicoach.ui.components.AxiomSecondaryButton
 import com.axiom.aicoach.ui.theme.AxiomTheme
@@ -77,7 +77,7 @@ fun SignInScreen(
     val focusManager = LocalFocusManager.current
 
     // Prevent screen capture on the sign-in screen (passwords visible)
-    ScreenSecurity(enabled = true)
+    SecureScreen(enabled = true) {
 
     Box(
         modifier = Modifier
@@ -223,6 +223,7 @@ fun SignInScreen(
 
             Spacer(Modifier.height(Spacing.xxxl))
         }
+    }
     }
 }
 

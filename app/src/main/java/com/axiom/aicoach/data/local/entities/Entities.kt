@@ -262,3 +262,27 @@ data class NotificationPreferenceEntity(
     val quietHoursStart: Int,
     val quietHoursEnd: Int,
 )
+
+@Entity(tableName = "meal_plans", indices = [Index("userId")])
+data class MealPlanEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val name: String,
+    val region: String,
+    val targetCalories: Int,
+    val isActive: Boolean,
+    val createdAt: String,
+)
+
+@Entity(tableName = "meal_plan_items", indices = [Index("planId")])
+data class MealPlanItemEntity(
+    @PrimaryKey val id: String,
+    val planId: String,
+    val mealType: String, // e.g. "Breakfast", "Lunch", "Dinner", "Snack"
+    val name: String,
+    val description: String,
+    val calories: Int,
+    val proteinG: Int,
+    val carbsG: Int,
+    val fatG: Int,
+)

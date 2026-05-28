@@ -74,9 +74,11 @@ class ClaudeProvider @Inject constructor(
 
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaType = "application/json".toMediaType()
-    private const val BASE_URL = "https://api.anthropic.com/v1/messages"
-    private const val MODEL = "claude-haiku-4-5-20251001"
-    private const val ANTHROPIC_VERSION = "2023-06-01"
+    companion object {
+        private const val BASE_URL = "https://api.anthropic.com/v1/messages"
+        private const val MODEL = "claude-haiku-4-5-20251001"
+        private const val ANTHROPIC_VERSION = "2023-06-01"
+    }
 
     private fun buildMessages(request: AiChatRequest): List<ClaudeRequestMessage> {
         return request.messages

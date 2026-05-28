@@ -8,6 +8,7 @@ import androidx.room.Room
 import com.axiom.aicoach.BuildConfig
 import com.axiom.aicoach.data.local.database.AxiomDatabase
 import com.axiom.aicoach.data.local.database.AxiomDatabase.Companion.MIGRATION_1_2
+import com.axiom.aicoach.data.local.database.AxiomDatabase.Companion.MIGRATION_2_3
 import com.google.firebase.auth.FirebaseAuth
 import com.axiom.aicoach.data.repository.*
 import dagger.Binds
@@ -21,6 +22,8 @@ import okhttp3.logging.HttpLoggingInterceptor
 import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "axiom_prefs")
 
@@ -32,7 +35,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AxiomDatabase =
         Room.databaseBuilder(context, AxiomDatabase::class.java, "axiom.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides
@@ -59,6 +62,7 @@ object DatabaseModule {
     @Provides fun provideStreakDao(db: AxiomDatabase) = db.streakDao()
     @Provides fun provideCoachMessageDao(db: AxiomDatabase) = db.coachMessageDao()
     @Provides fun provideNotificationPreferenceDao(db: AxiomDatabase) = db.notificationPreferenceDao()
+    @Provides fun provideMealPlanDao(db: AxiomDatabase) = db.mealPlanDao()
 
     @Provides
     @Singleton
@@ -97,6 +101,12 @@ object DatabaseModule {
     @Singleton
     fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
         context.dataStore
+
+    @Provides
+    @Singleton
+    fun provideMoshi(): Moshi = Moshi.Builder()
+        .add(KotlinJsonAdapterFactory())
+        .build()
 }
 
 @Module

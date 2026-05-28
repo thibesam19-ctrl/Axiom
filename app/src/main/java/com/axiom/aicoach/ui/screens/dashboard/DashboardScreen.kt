@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -155,7 +156,9 @@ fun DashboardScreen(
             val recommendations by viewModel.recommendations.collectAsStateWithLifecycle()
 
             if (insights.isNotEmpty()) {
-                SectionHeader("AI Insights", modifier = Modifier.padding(horizontal = 20.dp))
+                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    SectionHeader("AI Insights")
+                }
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(Spacing.lg),
@@ -166,7 +169,9 @@ fun DashboardScreen(
             }
 
             if (recommendations.isNotEmpty()) {
-                SectionHeader("Recommended", modifier = Modifier.padding(horizontal = 20.dp))
+                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    SectionHeader("Recommended")
+                }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.lg),

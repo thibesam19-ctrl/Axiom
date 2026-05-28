@@ -7,6 +7,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -42,7 +49,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +62,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.axiom.aicoach.domain.model.ActivityLevel
 import com.axiom.aicoach.domain.model.DietaryPreference
 import com.axiom.aicoach.domain.model.Equipment
@@ -71,23 +84,31 @@ import com.axiom.aicoach.ui.theme.Radius
 import com.axiom.aicoach.ui.theme.Spacing
 
 @Composable
-fun OnboardingScreen(onComplete: () -> Unit) {
+fun OnboardingScreen(
+    onComplete: () -> Unit,
+    viewModel: OnboardingViewModel = hiltViewModel()
+) {
     val colors = AxiomTheme.colors
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var step by remember { mutableIntStateOf(0) }
-    val totalSteps = 8
+    val totalSteps = 9 // Increased for body scan
 
-    val onNext = { if (step < totalSteps - 1) step++ else onComplete() }
-    val onBack = { if (step > 0) step-- }
+    val onNext: () -> Unit = { 
+        if (step < totalSteps - 1) step++ 
+        else viewModel.generatePlansAndComplete()
+    }
+    val onBack: () -> Unit = { if (step > 0 && !uiState.isGenerating) step-- }
 
-    // Onboarding state
-    var selectedGoal by remember { mutableStateOf<FitnessGoal?>(null) }
-    var selectedSex by remember { mutableStateOf<Sex?>(null) }
-    var selectedActivity by remember { mutableStateOf<ActivityLevel?>(null) }
-    var selectedExperience by remember { mutableStateOf<ExperienceLevel?>(null) }
-    var selectedEquipment by remember { mutableStateOf(setOf<Equipment>()) }
-    var selectedDiet by remember { mutableStateOf(setOf<DietaryPreference>()) }
-    var heightCm by remember { mutableStateOf("170") }
-    var weightKg by remember { mutableStateOf("70") }
+    LaunchedEffect(uiState.generationComplete) {
+        if (uiState.generationComplete) {
+            onComplete()
+        }
+    }
+
+    if (uiState.isGenerating) {
+        GeneratingPlanScreen()
+        return
+    }
 
     Scaffold(containerColor = colors.background) { padding ->
         Column(
@@ -136,23 +157,26 @@ fun OnboardingScreen(onComplete: () -> Unit) {
                 modifier = Modifier.weight(1f),
             ) { currentStep ->
                 when (currentStep) {
-                    0 -> GoalStep(selectedGoal) { selectedGoal = it; onNext() }
-                    1 -> SexStep(selectedSex) { selectedSex = it; onNext() }
+                    0 -> GoalStep(uiState.selectedGoal) { viewModel.updateGoal(it); onNext() }
+                    1 -> SexStep(uiState.selectedSex) { viewModel.updateSex(it); onNext() }
                     2 -> BodyStep(
-                        heightCm, weightKg,
-                        onHeightChange = { heightCm = it },
-                        onWeightChange = { weightKg = it },
+                        uiState.heightCm, uiState.weightKg,
+                        onHeightChange = { viewModel.updateHeight(it) },
+                        onWeightChange = { viewModel.updateWeight(it) },
                         onNext = onNext,
                     )
-                    3 -> ActivityStep(selectedActivity) { selectedActivity = it; onNext() }
-                    4 -> ExperienceStep(selectedExperience) { selectedExperience = it; onNext() }
-                    5 -> EquipmentStep(selectedEquipment, onToggle = { eq ->
-                        selectedEquipment = if (eq in selectedEquipment) selectedEquipment - eq else selectedEquipment + eq
+                    3 -> ActivityStep(uiState.selectedActivity) { viewModel.updateActivity(it); onNext() }
+                    4 -> ExperienceStep(uiState.selectedExperience) { viewModel.updateExperience(it); onNext() }
+                    5 -> EquipmentStep(uiState.selectedEquipment, onToggle = { eq ->
+                        val newSet = if (eq in uiState.selectedEquipment) uiState.selectedEquipment - eq else uiState.selectedEquipment + eq
+                        viewModel.updateEquipment(newSet)
                     }, onNext = onNext)
-                    6 -> DietStep(selectedDiet, onToggle = { d ->
-                        selectedDiet = if (d in selectedDiet) selectedDiet - d else selectedDiet + d
+                    6 -> DietStep(uiState.selectedDiet, onToggle = { d ->
+                        val newSet = if (d in uiState.selectedDiet) uiState.selectedDiet - d else uiState.selectedDiet + d
+                        viewModel.updateDiet(newSet)
                     }, onNext = onNext)
-                    7 -> PARQStep(onNext)
+                    7 -> BodyScanStep(onNext)
+                    8 -> PARQStep(onNext)
                 }
             }
 
@@ -422,6 +446,85 @@ private fun DietStep(
     }
 }
 
+// ── BodyScanStep ──────────────────────────────────────────────────────────────
+
+@Composable
+private fun BodyScanStep(onNext: () -> Unit) {
+    val colors = AxiomTheme.colors
+    var scanning by remember { mutableStateOf(false) }
+
+    // Liquid style scanning animation variables
+    val infiniteTransition = rememberInfiniteTransition()
+    val scanLineY by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        )
+    )
+
+    LaunchedEffect(Unit) {
+        scanning = true
+        kotlinx.coroutines.delay(3500) // Simulate scanning time
+        scanning = false
+        onNext()
+    }
+
+    StepContainer(title = "AI Body Scan", subtitle = "Analyzing your profile to determine optimal metrics...") {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // Simulated silhouette/scan area
+                Box(
+                    modifier = Modifier
+                        .size(200.dp, 300.dp)
+                        .clip(Radius.lg)
+                        .border(2.dp, colors.borderSubtle, Radius.lg)
+                        .background(colors.card),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Default.AccessibilityNew,
+                        contentDescription = "Body Scan",
+                        tint = colors.primary.copy(alpha = 0.5f),
+                        modifier = Modifier.size(150.dp)
+                    )
+
+                    if (scanning) {
+                        // Scan line that moves up and down
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .align(Alignment.TopCenter)
+                                .graphicsLayer {
+                                    translationY = scanLineY * (300.dp.toPx())
+                                }
+                                .background(colors.primary)
+                                .shadow(8.dp, spotColor = colors.primary, ambientColor = colors.primary)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(32.dp))
+                if (scanning) {
+                    Text(
+                        "Extracting biometric data...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
+                    )
+                } else {
+                    Text(
+                        "Scan Complete!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
 // ── PARQStep ──────────────────────────────────────────────────────────────────
 
 @Composable
@@ -582,6 +685,43 @@ private fun SelectionCard(
                     modifier = Modifier.size(20.dp),
                 )
             }
+        }
+    }
+}
+
+// ── GeneratingPlanScreen ──────────────────────────────────────────────────────
+
+@Composable
+private fun GeneratingPlanScreen() {
+    val colors = AxiomTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            CircularProgressIndicator(
+                color = colors.primary,
+                modifier = Modifier.size(64.dp),
+                strokeWidth = 6.dp
+            )
+            Text(
+                "Axiom AI is building your plan...",
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Analyzing metrics, synthesizing regional meal plan, and configuring optimal workouts.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 40.dp)
+            )
         }
     }
 }

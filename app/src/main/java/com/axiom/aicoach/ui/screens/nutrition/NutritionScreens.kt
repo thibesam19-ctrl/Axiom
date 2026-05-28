@@ -100,6 +100,11 @@ fun NutritionDashboardScreen(
                     )
                 }
                 Spacer(Modifier.height(Spacing.xl))
+
+                if (uiState.aiMealPlan != null) {
+                    AiMealPlanCard(plan = uiState.aiMealPlan!!)
+                    Spacer(Modifier.height(Spacing.xl))
+                }
             }
             if (uiState.mealSections.isEmpty()) {
                 item {
@@ -122,6 +127,69 @@ fun NutritionDashboardScreen(
                         )
                     }
                     item { Spacer(Modifier.height(Spacing.lg)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiMealPlanCard(plan: AiMealPlanUi) {
+    val colors = AxiomTheme.colors
+    AxiomCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(Spacing.xl)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("✨", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.width(Spacing.md))
+                Column {
+                    Text(
+                        text = "AI Regional Plan (${plan.region.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() }})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = "${plan.name} · ${plan.targetCalories} kcal goal",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.lg))
+            
+            plan.meals.forEachIndexed { index, meal ->
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${meal.mealType}: ${meal.name}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            text = meal.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            maxLines = 2,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = Spacing.md)) {
+                        Text(
+                            text = "${meal.calories} kcal",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            text = "P:${meal.proteinG} C:${meal.carbsG} F:${meal.fatG}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted,
+                        )
+                    }
+                }
+                if (index < plan.meals.size - 1) {
+                    HorizontalDivider(color = colors.borderSubtle, modifier = Modifier.padding(vertical = 4.dp))
                 }
             }
         }

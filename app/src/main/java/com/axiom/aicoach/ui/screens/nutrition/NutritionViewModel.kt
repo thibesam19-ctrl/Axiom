@@ -12,6 +12,9 @@ import com.axiom.aicoach.data.local.dao.WaterLogDao
 import com.axiom.aicoach.data.local.entities.FoodItemEntity
 import com.axiom.aicoach.data.local.entities.FoodLogEntity
 import com.axiom.aicoach.data.local.entities.WaterLogEntity
+import com.axiom.aicoach.data.local.dao.MealPlanDao
+import com.axiom.aicoach.data.local.entities.MealPlanEntity
+import com.axiom.aicoach.data.local.entities.MealPlanItemEntity
 import com.axiom.aicoach.domain.model.MealType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +23,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import com.axiom.aicoach.analytics.AnalyticsEvent
 import com.axiom.aicoach.analytics.AxiomAnalytics
 import com.axiom.aicoach.security.UserSession
@@ -44,6 +50,24 @@ data class NutritionUiState(
     val searchResults: List<FoodItemUi> = emptyList(),
     val searchQuery: String = "",
     val isLoading: Boolean = false,
+    val aiMealPlan: AiMealPlanUi? = null,
+)
+
+data class AiMealPlanUi(
+    val name: String,
+    val region: String,
+    val targetCalories: Int,
+    val meals: List<AiMealPlanItemUi>
+)
+
+data class AiMealPlanItemUi(
+    val mealType: String,
+    val name: String,
+    val description: String,
+    val calories: Int,
+    val proteinG: Int,
+    val carbsG: Int,
+    val fatG: Int
 )
 
 data class MealSectionUi(
@@ -153,6 +177,7 @@ class NutritionViewModel @Inject constructor(
     private val foodItemDao: FoodItemDao,
     private val waterLogDao: WaterLogDao,
     private val userProfileDao: UserProfileDao,
+    private val mealPlanDao: MealPlanDao,
     private val foodRecognitionRepository: FoodRecognitionRepository,
     private val analytics: AxiomAnalytics,
     private val userSession: UserSession,
@@ -165,13 +190,28 @@ class NutritionViewModel @Inject constructor(
     private val _searchResults = MutableStateFlow<List<FoodItemUi>>(emptyList())
     private val _isLoading = MutableStateFlow(false)
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val aiMealPlanFlow = mealPlanDao.getActiveMealPlan(userId)
+        .flatMapLatest { plan ->
+            if (plan == null) flowOf(null)
+            else mealPlanDao.getItemsForPlan(plan.id).map { items -> plan to items }
+        }
+
     val uiState: StateFlow<NutritionUiState> = combine(
         foodLogDao.observeLogsForDate(userId, todayDate),
         waterLogDao.observeTotalForDate(userId, todayDate),
         _searchQuery,
         _searchResults,
         _isLoading,
-    ) { logs, waterTotal, query, searchResults, loading ->
+        aiMealPlanFlow,
+    ) { args -> 
+        val logs = args[0] as List<FoodLogEntity>
+        val waterTotal = args[1] as Float
+        val query = args[2] as String
+        val searchResults = args[3] as List<FoodItemUi>
+        val loading = args[4] as Boolean
+        val mealPlanPair = args[5] as? Pair<MealPlanEntity, List<MealPlanItemEntity>>
+
         // Build a lookup map of food items for today's logs
         val foodIds = logs.map { it.foodItemId }.distinct()
         val foodMap = foodIds.associateWith { id ->
@@ -207,6 +247,17 @@ class NutritionViewModel @Inject constructor(
         val totalCarbs = sections.flatMap { it.entries }.sumOf { it.carbsG }
         val totalFat = sections.flatMap { it.entries }.sumOf { it.fatG }
 
+        val aiUi = mealPlanPair?.let { (plan, items) ->
+            AiMealPlanUi(
+                name = plan.name,
+                region = plan.region,
+                targetCalories = plan.targetCalories,
+                meals = items.map {
+                    AiMealPlanItemUi(it.mealType, it.name, it.description, it.calories, it.proteinG, it.carbsG, it.fatG)
+                }
+            )
+        }
+
         NutritionUiState(
             caloriesConsumed = totalCalories,
             proteinG = totalProtein,
@@ -217,6 +268,7 @@ class NutritionViewModel @Inject constructor(
             searchQuery = query,
             searchResults = searchResults,
             isLoading = loading,
+            aiMealPlan = aiUi,
         )
     }.stateIn(
         scope = viewModelScope,

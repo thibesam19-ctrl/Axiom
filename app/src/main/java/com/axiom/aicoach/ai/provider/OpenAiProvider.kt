@@ -73,8 +73,10 @@ class OpenAiProvider @Inject constructor(
 
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaType = "application/json".toMediaType()
-    private const val BASE_URL = "https://api.openai.com/v1/chat/completions"
-    private const val MODEL = "gpt-4o-mini"
+    companion object {
+        private const val BASE_URL = "https://api.openai.com/v1/chat/completions"
+        private const val MODEL = "gpt-4o-mini"
+    }
 
     private fun buildMessages(request: AiChatRequest): List<OpenAiRequestMessage> {
         val messages = mutableListOf<OpenAiRequestMessage>()

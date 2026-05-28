@@ -20,7 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -347,6 +351,18 @@ fun WeightHistoryScreen(
             }
 
             Spacer(Modifier.height(Spacing.xl))
+
+            if (uiState.weightLogs.size > 1) {
+                LiquidLineChart(
+                    dataPoints = uiState.weightLogs.map { it.weightKg },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .padding(vertical = Spacing.md)
+                )
+                Spacer(Modifier.height(Spacing.xl))
+            }
+
             Text(
                 text = "Log History",
                 style = MaterialTheme.typography.titleMedium,
@@ -753,5 +769,97 @@ private fun AnalysisScorePill(label: String, score: Int, color: androidx.compose
             style = MaterialTheme.typography.labelMedium,
             color = colors.textSecondary,
         )
+    }
+}
+
+// ── Liquid Line Chart ─────────────────────────────────────────────────────────
+
+@Composable
+fun LiquidLineChart(
+    dataPoints: List<Float>,
+    modifier: Modifier = Modifier
+) {
+    if (dataPoints.size < 2) return
+
+    val colors = AxiomTheme.colors
+    val lineColor = colors.primary
+    val gradientColor1 = colors.primary.copy(alpha = 0.3f)
+    val gradientColor2 = Color.Transparent
+
+    Canvas(modifier = modifier) {
+        val minVal = dataPoints.minOrNull() ?: 0f
+        val maxVal = dataPoints.maxOrNull() ?: 0f
+        
+        // Add a little padding to min/max to prevent lines touching edges
+        val range = if (maxVal == minVal) 10f else (maxVal - minVal) * 1.2f
+        val startYValue = maxVal + (range * 0.1f) // 10% padding top
+
+        val distance = size.width / (dataPoints.size - 1)
+        val path = Path()
+
+        var previousX = 0f
+        var previousY = size.height - ((dataPoints[0] - minVal + (range * 0.1f)) / range * size.height)
+
+        path.moveTo(previousX, previousY)
+
+        val points = mutableListOf<Pair<Float, Float>>()
+        points.add(previousX to previousY)
+
+        for (i in 1 until dataPoints.size) {
+            val currentX = i * distance
+            val currentY = size.height - ((dataPoints[i] - minVal + (range * 0.1f)) / range * size.height)
+            
+            // Cubic bezier logic for smooth liquid curve
+            val controlPointX = (currentX + previousX) / 2
+            
+            path.cubicTo(
+                x1 = controlPointX, y1 = previousY,
+                x2 = controlPointX, y2 = currentY,
+                x3 = currentX, y3 = currentY
+            )
+
+            previousX = currentX
+            previousY = currentY
+            points.add(currentX to currentY)
+        }
+
+        // Draw gradient fill below the liquid line
+        val fillPath = Path().apply {
+            addPath(path)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(gradientColor1, gradientColor2),
+                startY = 0f,
+                endY = size.height
+            ),
+            style = Fill
+        )
+
+        // Draw the main curved line
+        drawPath(
+            path = path,
+            color = lineColor,
+            style = Stroke(width = 4.dp.toPx())
+        )
+
+        // Draw data point circles
+        points.forEach { (x, y) ->
+            drawCircle(
+                color = colors.background,
+                radius = 6.dp.toPx(),
+                center = androidx.compose.ui.geometry.Offset(x, y)
+            )
+            drawCircle(
+                color = lineColor,
+                radius = 4.dp.toPx(),
+                center = androidx.compose.ui.geometry.Offset(x, y)
+            )
+        }
     }
 }
